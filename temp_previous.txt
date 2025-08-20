@@ -1,0 +1,702 @@
+"use client";
+
+import { useState } from "react";
+import { Input } from "@/components/ui/input";
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { DataTable } from "@/components/ui/data-table";
+import { Button } from "@/components/ui/button";
+import { Building2, Search, Pencil, Home, Building, Percent, BellRing, DollarSign, Settings } from "lucide-react";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
+import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import Link from "next/link";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
+import { Switch } from "@/components/ui/switch";
+
+interface Property {
+  id: number;
+  name: string;
+  location: {
+    lat: number;
+    long: number;
+  };
+  type: string;
+  physicalAddress: string;
+  nearbyLandmark?: string;
+  city: string;
+  phoneNumber?: string;
+  manager: string;
+  status: boolean;
+  created: Date;
+}
+
+interface PropertyFormData {
+  name: string;
+  location: {
+    lat: number;
+    long: number;
+  };
+  type: string;
+  physicalAddress: string;
+  nearbyLandmark?: string;
+  city: string;
+  phoneNumber?: string;
+  manager: string;
+  status: boolean;
+}
+
+// Initial data (simulated)
+const initialProperties: Property[] = [
+  {
+    id: 1,
+    name: "Sunset Apartments",
+    location: {
+      lat: 34.0522,
+      long: -118.2437
+    },
+    type: "Residential",
+    physicalAddress: "123 Sunset Blvd, Los Angeles, CA 90028",
+    nearbyLandmark: "Hollywood Sign",
+    city: "Los Angeles",
+    phoneNumber: "+1 (555) 123-4567",
+    manager: "John Smith",
+    status: true,
+    created: new Date("2023-01-01")
+  },
+  {
+    id: 2,
+    name: "Downtown Office Tower",
+    location: {
+      lat: 40.7128,
+      long: -74.0060
+    },
+    type: "Commercial",
+    physicalAddress: "456 Business Ave, New York, NY 10001",
+    city: "New York",
+    manager: "Sarah Johnson",
+    status: true,
+    created: new Date("2023-02-15")
+  },
+];
+
+export default function PropertiesPage() {
+  const [searchQuery, setSearchQuery] = useState("");
+  const [properties, setProperties] = useState<Property[]>(initialProperties);
+  const [isDialogOpen, setIsDialogOpen] = useState(false);
+  const [isSettingsDialogOpen, setIsSettingsDialogOpen] = useState(false);
+  const [editingProperty, setEditingProperty] = useState<Property | null>(null);
+  const [formData, setFormData] = useState<PropertyFormData>({
+    name: "",
+    location: {
+      lat: 0,
+      long: 0
+    },
+    type: "",
+    physicalAddress: "",
+    nearbyLandmark: "",
+    city: "",
+    phoneNumber: "",
+    manager: "",
+    status: true
+  });
+
+  // Calculate stats
+  const activeProperties = properties.filter(p => p.status === true).length;
+  const activeUnits = properties.reduce((total, _p) => total + 1, 0);
+  const occupancyRate = 85; // This would be calculated based on actual occupied units
+
+  const getStatusBadge = (status: boolean) => {
+    const variants = {
+      true: "bg-green-500/10 text-green-500",
+      false: "bg-gray-500/10 text-gray-500",
+    };
+    return <Badge className={variants[status ? 'true' : 'false']}>{status ? 'Active' : 'Inactive'}</Badge>;
+  };
+
+  const startEditing = (property: Property) => {
+    setEditingProperty(property);
+    setFormData({
+      name: property.name,
+      location: property.location,
+      type: property.type,
+      physicalAddress: property.physicalAddress,
+      nearbyLandmark: property.nearbyLandmark,
+      city: property.city,
+      phoneNumber: property.phoneNumber,
+      manager: property.manager,
+      status: property.status
+    });
+    setIsDialogOpen(true);
+  };
+
+  const filteredProperties = properties.filter((property) => {
+    return property.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      property.physicalAddress.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      property.manager.toLowerCase().includes(searchQuery.toLowerCase());
+  });
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (editingProperty) {
+      // Update existing property
+      setProperties(properties.map(property => 
+        property.id === editingProperty.id 
+          ? { ...property, ...formData }
+          : property
+      ));
+    } else {
+      // Add new property
+      const newProperty: Property = {
+        id: properties.length + 1,
+        ...formData,
+        created: new Date()
+      };
+      setProperties([...properties, newProperty]);
+    }
+    resetForm();
+  };
+
+  const resetForm = () => {
+    setFormData({
+      name: "",
+      location: {
+        lat: 0,
+        long: 0
+      },
+      type: "",
+      physicalAddress: "",
+      nearbyLandmark: "",
+      city: "",
+      phoneNumber: "",
+      manager: "",
+      status: true
+    });
+    setEditingProperty(null);
+    setIsDialogOpen(false);
+  };
+
+  return (
+    <div className="space-y-6">
+      <div className="container space-y-6">
+        {/* Header Section */}
+        <div className="flex items-center justify-between">
+          <div>
+            <h1 className="text-2xl font-bold tracking-tight">Properties</h1>
+            <p className="text-sm text-muted-foreground mt-1">Manage your property portfolio</p>
+          </div>
+        </div>
+
+        {/* Stats Cards */}
+        <div className="grid gap-4 md:grid-cols-3">
+          <Card>
+            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+              <CardTitle className="text-sm font-medium">Active Properties</CardTitle>
+              <Building2 className="h-4 w-4 text-muted-foreground" />
+            </CardHeader>
+            <CardContent>
+              <div className="text-2xl font-bold">{activeProperties}</div>
+              <p className="text-xs text-muted-foreground">
+                Total active properties in the system
+              </p>
+            </CardContent>
+          </Card>
+          <Card>
+            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+              <CardTitle className="text-sm font-medium">Active Units</CardTitle>
+              <Home className="h-4 w-4 text-muted-foreground" />
+            </CardHeader>
+            <CardContent>
+              <div className="text-2xl font-bold">{activeUnits}</div>
+              <p className="text-xs text-muted-foreground">
+                Total units across all properties
+              </p>
+            </CardContent>
+          </Card>
+          <Card>
+            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+              <CardTitle className="text-sm font-medium">Occupancy Rate</CardTitle>
+              <Percent className="h-4 w-4 text-muted-foreground" />
+            </CardHeader>
+            <CardContent>
+              <div className="text-2xl font-bold">{occupancyRate}%</div>
+              <p className="text-xs text-muted-foreground">
+                Current occupancy across all units
+              </p>
+            </CardContent>
+          </Card>
+        </div>
+
+        {/* Search and Filters */}
+        <div className="flex items-center justify-between">
+          <div className="flex items-center space-x-4">
+            <div className="relative flex-1 max-w-sm">
+              <Search className="absolute left-2 top-2.5 h-4 w-4 text-muted-foreground" />
+              <Input
+                placeholder="Search properties..."
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                className="pl-8"
+              />
+            </div>
+          </div>
+          <div className="flex items-center space-x-2">
+            <Dialog open={isSettingsDialogOpen} onOpenChange={setIsSettingsDialogOpen}>
+              <DialogTrigger asChild>
+                <Button variant="outline">
+                  <Settings className="h-4 w-4 mr-2" />
+                  Settings
+                </Button>
+              </DialogTrigger>
+              <DialogContent className="sm:max-w-[800px] max-h-[90vh] overflow-y-auto">
+                <DialogHeader>
+                  <DialogTitle>Property Management Settings</DialogTitle>
+                  <DialogDescription>
+                    Configure property management system settings and preferences
+                  </DialogDescription>
+                </DialogHeader>
+                <div className="grid gap-6 md:grid-cols-2 py-4">
+                  {/* Property Information */}
+                  <Card>
+                    <CardHeader className="flex flex-row items-center space-y-0 pb-2">
+                      <Building className="h-4 w-4 mr-2" />
+                      <CardTitle className="text-sm font-medium">Property Information</CardTitle>
+                    </CardHeader>
+                    <CardContent className="space-y-4">
+                      <div className="space-y-2">
+                        <Label htmlFor="propertyName">Property Name</Label>
+                        <Input id="propertyName" placeholder="Enter property name" />
+                      </div>
+                      <div className="space-y-2">
+                        <Label htmlFor="propertyType">Property Type</Label>
+                        <Select>
+                          <SelectTrigger>
+                            <SelectValue placeholder="Select property type" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="residential">Residential</SelectItem>
+                            <SelectItem value="commercial">Commercial</SelectItem>
+                            <SelectItem value="mixed">Mixed Use</SelectItem>
+                          </SelectContent>
+                        </Select>
+                      </div>
+                      <div className="space-y-2">
+                        <Label htmlFor="address">Address</Label>
+                        <Input id="address" placeholder="Enter property address" />
+                      </div>
+                    </CardContent>
+                  </Card>
+
+                  {/* Notification Settings */}
+                  <Card>
+                    <CardHeader className="flex flex-row items-center space-y-0 pb-2">
+                      <BellRing className="h-4 w-4 mr-2" />
+                      <CardTitle className="text-sm font-medium">Notification Settings</CardTitle>
+                    </CardHeader>
+                    <CardContent className="space-y-4">
+                      <div className="flex items-center justify-between">
+                        <div className="space-y-0.5">
+                          <Label>Maintenance Alerts</Label>
+                          <p className="text-xs text-muted-foreground">Receive alerts for maintenance requests</p>
+                        </div>
+                        <Switch />
+                      </div>
+                      <div className="flex items-center justify-between">
+                        <div className="space-y-0.5">
+                          <Label>Lease Notifications</Label>
+                          <p className="text-xs text-muted-foreground">Get notified about lease renewals and expiries</p>
+                        </div>
+                        <Switch />
+                      </div>
+                      <div className="flex items-center justify-between">
+                        <div className="space-y-0.5">
+                          <Label>Payment Reminders</Label>
+                          <p className="text-xs text-muted-foreground">Send automatic payment reminders to tenants</p>
+                        </div>
+                        <Switch />
+                      </div>
+                    </CardContent>
+                  </Card>
+
+                  {/* Financial Settings */}
+                  <Card>
+                    <CardHeader className="flex flex-row items-center space-y-0 pb-2">
+                      <DollarSign className="h-4 w-4 mr-2" />
+                      <CardTitle className="text-sm font-medium">Financial Settings</CardTitle>
+                    </CardHeader>
+                    <CardContent className="space-y-4">
+                      <div className="space-y-2">
+                        <Label htmlFor="currency">Currency</Label>
+                        <Select>
+                          <SelectTrigger>
+                            <SelectValue placeholder="Select currency" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="usd">USD ($)</SelectItem>
+                            <SelectItem value="eur">EUR (€)</SelectItem>
+                            <SelectItem value="gbp">GBP (£)</SelectItem>
+                          </SelectContent>
+                        </Select>
+                      </div>
+                      <div className="space-y-2">
+                        <Label htmlFor="paymentDue">Payment Due Day</Label>
+                        <Select>
+                          <SelectTrigger>
+                            <SelectValue placeholder="Select due day" />
+              </SelectTrigger>
+              <SelectContent>
+                            {[1, 5, 10, 15, 20, 25, 30].map((day) => (
+                              <SelectItem key={day} value={day.toString()}>
+                                {day}
+                              </SelectItem>
+                            ))}
+              </SelectContent>
+            </Select>
+                      </div>
+                      <div className="flex items-center justify-between">
+                        <div className="space-y-0.5">
+                          <Label>Late Fee</Label>
+                          <p className="text-xs text-muted-foreground">Enable automatic late fee charges</p>
+                        </div>
+                        <Switch />
+                      </div>
+                    </CardContent>
+                  </Card>
+
+                  {/* Maintenance Settings */}
+                  <Card>
+                    <CardHeader className="flex flex-row items-center space-y-0 pb-2">
+                      <Settings className="h-4 w-4 mr-2" />
+                      <CardTitle className="text-sm font-medium">Maintenance Settings</CardTitle>
+                    </CardHeader>
+                    <CardContent className="space-y-4">
+                      <div className="space-y-2">
+                        <Label htmlFor="priorityLevels">Priority Levels</Label>
+                        <Select>
+                          <SelectTrigger>
+                            <SelectValue placeholder="Select priority levels" />
+              </SelectTrigger>
+              <SelectContent>
+                            <SelectItem value="3">3 Levels (Low, Medium, High)</SelectItem>
+                            <SelectItem value="4">4 Levels (Low, Medium, High, Critical)</SelectItem>
+                            <SelectItem value="5">5 Levels (Very Low to Very High)</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+                      <div className="flex items-center justify-between">
+                        <div className="space-y-0.5">
+                          <Label>Auto-Assignment</Label>
+                          <p className="text-xs text-muted-foreground">Automatically assign maintenance requests</p>
+                        </div>
+                        <Switch />
+                      </div>
+                      <div className="flex items-center justify-between">
+                        <div className="space-y-0.5">
+                          <Label>Tenant Requests</Label>
+                          <p className="text-xs text-muted-foreground">Allow tenants to submit maintenance requests</p>
+                        </div>
+                        <Switch />
+                      </div>
+                    </CardContent>
+                  </Card>
+                </div>
+                <DialogFooter>
+                  <Button variant="outline" onClick={() => setIsSettingsDialogOpen(false)}>Cancel</Button>
+                  <Button>Save Changes</Button>
+                </DialogFooter>
+              </DialogContent>
+            </Dialog>
+          <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
+            <DialogTrigger asChild>
+              <Button>
+                <Building2 className="h-4 w-4 mr-2" />
+                Add Property
+              </Button>
+            </DialogTrigger>
+            <DialogContent className="sm:max-w-[600px] max-h-[90vh] dark:bg-gray-900 dark:text-gray-100">
+              <DialogHeader>
+                <DialogTitle className="dark:text-white">{editingProperty ? 'Edit Property' : 'Add New Property'}</DialogTitle>
+                <DialogDescription className="dark:text-gray-400">
+                  {editingProperty ? 'Update property details below.' : 'Fill in the property details below.'}
+                </DialogDescription>
+              </DialogHeader>
+              <form onSubmit={handleSubmit} className="space-y-6 overflow-y-auto max-h-[calc(90vh-140px)] pr-2">
+                <div className="space-y-4">
+                    <div className="space-y-2">
+                      <Label htmlFor="id" className="dark:text-gray-300">Property ID</Label>
+                      <Input
+                        id="id"
+                        value={editingProperty ? editingProperty.id : properties.length + 1}
+                        disabled
+                        className="bg-gray-100 dark:bg-gray-800 dark:text-gray-300 dark:border-gray-700"
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <Label htmlFor="name" className="dark:text-gray-300">Property Name</Label>
+                      <Input
+                        id="name"
+                        value={formData.name}
+                        onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+                        required
+                        placeholder="Enter property name"
+                        className="dark:bg-gray-800 dark:text-gray-300 dark:border-gray-700 dark:placeholder-gray-500"
+                      />
+                    </div>
+                    <div className="grid grid-cols-2 gap-4">
+                      <div className="space-y-2">
+                        <Label htmlFor="latitude" className="dark:text-gray-300">Latitude</Label>
+                        <Input
+                          id="latitude"
+                          type="number"
+                          step="any"
+                          value={formData.location.lat}
+                          onChange={(e) => setFormData({ 
+                            ...formData, 
+                            location: { 
+                              ...formData.location, 
+                              lat: parseFloat(e.target.value) 
+                            } 
+                          })}
+                          required
+                          placeholder="Enter latitude"
+                          className="dark:bg-gray-800 dark:text-gray-300 dark:border-gray-700 dark:placeholder-gray-500"
+                        />
+                      </div>
+                      <div className="space-y-2">
+                        <Label htmlFor="longitude" className="dark:text-gray-300">Longitude</Label>
+                        <Input
+                          id="longitude"
+                          type="number"
+                          step="any"
+                          value={formData.location.long}
+                          onChange={(e) => setFormData({ 
+                            ...formData, 
+                            location: { 
+                              ...formData.location, 
+                              long: parseFloat(e.target.value) 
+                            } 
+                          })}
+                          required
+                          placeholder="Enter longitude"
+                          className="dark:bg-gray-800 dark:text-gray-300 dark:border-gray-700 dark:placeholder-gray-500"
+                        />
+                      </div>
+                    </div>
+                    <div className="space-y-2">
+                      <Label htmlFor="type" className="dark:text-gray-300">Property Type</Label>
+                      <Select
+                        value={formData.type}
+                        onValueChange={(value) => setFormData({ ...formData, type: value })}
+                      >
+                        <SelectTrigger className="dark:bg-gray-800 dark:text-gray-300 dark:border-gray-700">
+                          <SelectValue placeholder="Select property type" />
+                        </SelectTrigger>
+                        <SelectContent className="dark:bg-gray-800 dark:text-gray-300 dark:border-gray-700">
+                          <SelectItem value="Residential" className="dark:focus:bg-gray-700">Residential</SelectItem>
+                          <SelectItem value="Commercial" className="dark:focus:bg-gray-700">Commercial</SelectItem>
+                          <SelectItem value="Industrial" className="dark:focus:bg-gray-700">Industrial</SelectItem>
+                          <SelectItem value="Mixed Use" className="dark:focus:bg-gray-700">Mixed Use</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    <div className="space-y-2">
+                      <Label htmlFor="physicalAddress" className="dark:text-gray-300">Physical Address</Label>
+                      <Input
+                        id="physicalAddress"
+                        value={formData.physicalAddress}
+                        onChange={(e) => setFormData({ ...formData, physicalAddress: e.target.value })}
+                        required
+                        placeholder="Enter physical address"
+                        className="dark:bg-gray-800 dark:text-gray-300 dark:border-gray-700 dark:placeholder-gray-500"
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <Label htmlFor="nearbyLandmark" className="dark:text-gray-300">Nearby Landmark</Label>
+                      <Input
+                        id="nearbyLandmark"
+                        value={formData.nearbyLandmark}
+                        onChange={(e) => setFormData({ ...formData, nearbyLandmark: e.target.value })}
+                        placeholder="Enter nearby landmark (optional)"
+                        className="dark:bg-gray-800 dark:text-gray-300 dark:border-gray-700 dark:placeholder-gray-500"
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <Label htmlFor="city" className="dark:text-gray-300">City</Label>
+                      <Input
+                        id="city"
+                        value={formData.city}
+                        onChange={(e) => setFormData({ ...formData, city: e.target.value })}
+                        required
+                        placeholder="Enter city"
+                        className="dark:bg-gray-800 dark:text-gray-300 dark:border-gray-700 dark:placeholder-gray-500"
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <Label htmlFor="phoneNumber" className="dark:text-gray-300">Phone Number</Label>
+                      <Input
+                        id="phoneNumber"
+                        value={formData.phoneNumber}
+                        onChange={(e) => setFormData({ ...formData, phoneNumber: e.target.value })}
+                        placeholder="Enter phone number (optional)"
+                        className="dark:bg-gray-800 dark:text-gray-300 dark:border-gray-700 dark:placeholder-gray-500"
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <Label htmlFor="manager" className="dark:text-gray-300">Manager</Label>
+                      <Select
+                        value={formData.manager}
+                        onValueChange={(value) => setFormData({ ...formData, manager: value })}
+                      >
+                        <SelectTrigger className="dark:bg-gray-800 dark:text-gray-300 dark:border-gray-700">
+                          <SelectValue placeholder="Select property manager" />
+                        </SelectTrigger>
+                        <SelectContent className="dark:bg-gray-800 dark:text-gray-300 dark:border-gray-700">
+                          <SelectItem value="John Smith" className="dark:focus:bg-gray-700">John Smith</SelectItem>
+                          <SelectItem value="Sarah Johnson" className="dark:focus:bg-gray-700">Sarah Johnson</SelectItem>
+                          <SelectItem value="Michael Brown" className="dark:focus:bg-gray-700">Michael Brown</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    <div className="flex items-center space-x-2">
+                      <Switch
+                        id="status"
+                        checked={formData.status}
+                        onCheckedChange={(checked) => setFormData({ ...formData, status: checked })}
+                        className="dark:bg-gray-700"
+                      />
+                      <Label htmlFor="status" className="dark:text-gray-300">Active</Label>
+                    </div>
+                    <div className="space-y-2">
+                      <Label htmlFor="created" className="dark:text-gray-300">Created</Label>
+                      <Input
+                        id="created"
+                        value={editingProperty ? editingProperty.created.toLocaleString() : new Date().toLocaleString()}
+                        disabled
+                        className="bg-gray-100 dark:bg-gray-800 dark:text-gray-300 dark:border-gray-700"
+                      />
+                    </div>
+                </div>
+                <DialogFooter className="dark:border-gray-800">
+                  <Button variant="outline" type="button" onClick={resetForm} className="dark:border-gray-700 dark:text-gray-300 dark:hover:bg-gray-800">Cancel</Button>
+                  <Button type="submit" className="dark:bg-primary dark:text-white dark:hover:bg-primary/90">{editingProperty ? 'Update' : 'Add'} Property</Button>
+                </DialogFooter>
+              </form>
+            </DialogContent>
+          </Dialog>
+          </div>
+        </div>
+
+        {/* Properties Table */}
+        <Card>
+          <CardHeader>
+            <CardTitle>Property List</CardTitle>
+            <CardDescription>View and manage your properties</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <DataTable
+              columns={[
+                {
+                  key: "id",
+                  header: "ID",
+                  cell: (property: Property) => property.id,
+                },
+                {
+                  key: "name",
+                  header: "Property Name",
+                  cell: (property: Property) => (
+                    <Link href={`/workspace/property-management/${property.id}`} className="text-blue-600 hover:underline">
+                      {property.name}
+                    </Link>
+                  ),
+                },
+                {
+                  key: "type",
+                  header: "Type",
+                  cell: (property: Property) => property.type,
+                },
+                {
+                  key: "physicalAddress",
+                  header: "Address",
+                  cell: (property: Property) => property.physicalAddress,
+                },
+                {
+                  key: "city",
+                  header: "City",
+                  cell: (property: Property) => property.city,
+                },
+                {
+                  key: "manager",
+                  header: "Manager",
+                  cell: (property: Property) => property.manager,
+                },
+                {
+                  key: "status",
+                  header: "Status",
+                  cell: (property: Property) => getStatusBadge(property.status),
+                },
+                {
+                  key: "created",
+                  header: "Created",
+                  cell: (property: Property) => property.created.toLocaleDateString(),
+                },
+                {
+                  key: "actions",
+                  header: "Actions",
+                  cell: (property: Property) => (
+                    <div className="flex items-center space-x-2">
+                      <TooltipProvider>
+                        <Tooltip>
+                          <TooltipTrigger asChild>
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => startEditing(property)}
+                              className="h-8 w-8 p-0"
+                            >
+                              <Pencil className="h-4 w-4" />
+                            </Button>
+                          </TooltipTrigger>
+                          <TooltipContent>
+                            <p>Edit Property</p>
+                          </TooltipContent>
+                        </Tooltip>
+                      </TooltipProvider>
+                      <TooltipProvider>
+                        <Tooltip>
+                          <TooltipTrigger asChild>
+                            <Link href={`/workspace/property-management/${property.id}`}>
+                              <Button variant="outline" size="sm">
+                                Details
+                              </Button>
+                            </Link>
+                          </TooltipTrigger>
+                          <TooltipContent>
+                            <p>View Property Details</p>
+                          </TooltipContent>
+                        </Tooltip>
+                      </TooltipProvider>
+                    </div>
+                  ),
+                },
+              ]}
+              data={filteredProperties}
+            />
+          </CardContent>
+        </Card>
+      </div>
+    </div>
+  );
+} 

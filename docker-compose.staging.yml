@@ -1,0 +1,24 @@
+version: '3.8'
+
+services:
+  frontend:
+    image: ghcr.io/enxero/enxero-platform-frontend:staging
+    container_name: enxero-frontend-staging
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    environment:
+      - NODE_ENV=production
+      - NEXT_PUBLIC_API_URL=https://staging-api.enxero.com/api/v1
+      - NEXT_PUBLIC_APP_URL=https://staging.enxero.com
+    networks:
+      - enxero-network
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.frontend-staging.rule=Host(`staging.enxero.com`)"
+      - "traefik.http.routers.frontend-staging.tls=true"
+      - "traefik.http.routers.frontend-staging.tls.certresolver=letsencrypt"
+
+networks:
+  enxero-network:
+    external: true

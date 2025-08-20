@@ -1,0 +1,611 @@
+"use client";
+
+import { useState } from "react";
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/unified';
+import { Button } from '@/components/ui/unified';
+import { Input } from '@/components/ui/unified';
+import { Badge } from '@/components/ui/badge';
+import { DataTable } from '@/components/ui/data-table';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
+import {
+  Ticket,
+  AlertCircle,
+  CheckCircle,
+  Clock,
+  User,
+
+  Filter,
+  Search,
+  Plus,
+  Eye,
+  Edit,
+
+  Reply,
+
+  Calendar,
+  Tag,
+
+  Phone,
+  Mail,
+
+  Download,
+  Share2,
+
+} from 'lucide-react';
+import { format } from 'date-fns';
+
+// Ticket type definition
+interface Ticket {
+  id: string;
+  title: string;
+  description: string;
+  status: 'open' | 'in_progress' | 'resolved' | 'closed';
+  priority: 'low' | 'medium' | 'high' | 'urgent';
+  category: string;
+  clientName: string;
+  clientEmail: string;
+  clientPhone?: string;
+  assignedTo?: string;
+  createdAt: Date;
+  updatedAt: Date;
+  lastResponse?: Date;
+  responseTime?: number; // in hours
+  attachments?: string[];
+  tags: string[];
+}
+
+// Sample data
+const sampleTickets: Ticket[] = [
+  {
+    id: 'TICK-001',
+    title: 'Login Issue - Cannot access dashboard',
+    description: 'User reports being unable to log into the system despite correct credentials. Error message appears after entering password.',
+    status: 'open',
+    priority: 'high',
+    category: 'Authentication',
+    clientName: 'John Smith',
+    clientEmail: 'john.smith@acme.com',
+    clientPhone: '+1-555-0101',
+    createdAt: new Date('2024-01-15T10:30:00'),
+    updatedAt: new Date('2024-01-15T14:45:00'),
+    tags: ['login', 'dashboard', 'urgent'],
+  },
+  {
+    id: 'TICK-002',
+    title: 'Property Management Module Not Loading',
+    description: 'The property management section takes too long to load and sometimes fails completely. This is affecting daily operations.',
+    status: 'in_progress',
+    priority: 'medium',
+    category: 'Performance',
+    clientName: 'Sarah Johnson',
+    clientEmail: 'sarah.johnson@realestate.com',
+    assignedTo: 'tech-support',
+    createdAt: new Date('2024-01-14T09:15:00'),
+    updatedAt: new Date('2024-01-15T11:20:00'),
+    lastResponse: new Date('2024-01-15T11:20:00'),
+    responseTime: 26,
+    tags: ['performance', 'property-management'],
+  },
+  {
+    id: 'TICK-003',
+    title: 'Request for Additional User Licenses',
+    description: 'Need to add 5 more user licenses to our account. Please provide pricing and activation instructions.',
+    status: 'open',
+    priority: 'low',
+    category: 'Billing',
+    clientName: 'Mike Davis',
+    clientEmail: 'mike.davis@construction.com',
+    createdAt: new Date('2024-01-15T16:00:00'),
+    updatedAt: new Date('2024-01-15T16:00:00'),
+    tags: ['billing', 'licenses'],
+  },
+  {
+    id: 'TICK-004',
+    title: 'VMS System Integration Error',
+    description: 'Visitor management system is not syncing with the main platform. Getting error code 500 when trying to register visitors.',
+    status: 'resolved',
+    priority: 'urgent',
+    category: 'Integration',
+    clientName: 'Lisa Chen',
+    clientEmail: 'lisa.chen@security.com',
+    assignedTo: 'senior-dev',
+    createdAt: new Date('2024-01-13T08:00:00'),
+    updatedAt: new Date('2024-01-14T17:30:00'),
+    lastResponse: new Date('2024-01-14T17:30:00'),
+    responseTime: 33,
+    tags: ['vms', 'integration', 'resolved'],
+  },
+  {
+    id: 'TICK-005',
+    title: 'Mobile App Crash on iOS',
+    description: 'App crashes immediately when opening on iPhone 14 Pro. Works fine on Android devices. iOS version 17.2.',
+    status: 'in_progress',
+    priority: 'high',
+    category: 'Mobile',
+    clientName: 'David Wilson',
+    clientEmail: 'david.wilson@property.com',
+    assignedTo: 'mobile-dev',
+    createdAt: new Date('2024-01-15T12:00:00'),
+    updatedAt: new Date('2024-01-15T15:45:00'),
+    lastResponse: new Date('2024-01-15T15:45:00'),
+    responseTime: 3.75,
+    tags: ['mobile', 'ios', 'crash'],
+  },
+];
+
+export default function TicketManagementPage() {
+  const [tickets, _setTickets] = useState<Ticket[]>(sampleTickets);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [statusFilter, setStatusFilter] = useState('all');
+  const [priorityFilter, setPriorityFilter] = useState('all');
+  const [categoryFilter, setCategoryFilter] = useState('all');
+  const [selectedTicket, setSelectedTicket] = useState<Ticket | null>(null);
+  const [viewDialogOpen, setViewDialogOpen] = useState(false);
+  const [_editDialogOpen, setEditDialogOpen] = useState(false);
+
+  // Calculate statistics
+  const stats = {
+    total: tickets.length,
+    open: tickets.filter(t => t.status === 'open').length,
+    inProgress: tickets.filter(t => t.status === 'in_progress').length,
+    resolved: tickets.filter(t => t.status === 'resolved').length,
+    closed: tickets.filter(t => t.status === 'closed').length,
+    urgent: tickets.filter(t => t.priority === 'urgent').length,
+    high: tickets.filter(t => t.priority === 'high').length,
+  };
+
+  // Filter tickets
+  const filteredTickets = tickets.filter(ticket => {
+    const matchesSearch = 
+      ticket.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      ticket.description.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      ticket.clientName.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      ticket.clientEmail.toLowerCase().includes(searchQuery.toLowerCase());
+    
+    const matchesStatus = statusFilter === 'all' || ticket.status === statusFilter;
+    const matchesPriority = priorityFilter === 'all' || ticket.priority === priorityFilter;
+    const matchesCategory = categoryFilter === 'all' || ticket.category === categoryFilter;
+    
+    return matchesSearch && matchesStatus && matchesPriority && matchesCategory;
+  });
+
+  // Get status color
+  const getStatusColor = (status: string) => {
+    switch (status) {
+      case 'open': return 'bg-red-100 text-red-800';
+      case 'in_progress': return 'bg-yellow-100 text-yellow-800';
+      case 'resolved': return 'bg-green-100 text-green-800';
+      case 'closed': return 'bg-gray-100 text-gray-800';
+      default: return 'bg-gray-100 text-gray-800';
+    }
+  };
+
+  // Get priority color
+  const getPriorityColor = (priority: string) => {
+    switch (priority) {
+      case 'urgent': return 'bg-red-100 text-red-800';
+      case 'high': return 'bg-orange-100 text-orange-800';
+      case 'medium': return 'bg-yellow-100 text-yellow-800';
+      case 'low': return 'bg-green-100 text-green-800';
+      default: return 'bg-gray-100 text-gray-800';
+    }
+  };
+
+  // Get priority icon
+  const getPriorityIcon = (priority: string) => {
+    switch (priority) {
+      case 'urgent': return '🔴';
+      case 'high': return '🟠';
+      case 'medium': return '🟡';
+      case 'low': return '🟢';
+      default: return '⚪';
+    }
+  };
+
+  // DataTable columns
+  const columns = [
+    {
+      key: 'id',
+      header: 'Ticket ID',
+      cell: (ticket: Ticket) => (
+        <div className="font-mono text-sm font-medium">{ticket.id}</div>
+      ),
+    },
+    {
+      key: 'title',
+      header: 'Title',
+      cell: (ticket: Ticket) => (
+        <div className="max-w-[300px]">
+          <div className="font-medium truncate">{ticket.title}</div>
+          <div className="text-xs text-muted-foreground truncate">
+            {ticket.description.substring(0, 60)}...
+          </div>
+        </div>
+      ),
+    },
+    {
+      key: 'client',
+      header: 'Client',
+      cell: (ticket: Ticket) => (
+        <div>
+          <div className="font-medium">{ticket.clientName}</div>
+          <div className="text-xs text-muted-foreground">{ticket.clientEmail}</div>
+        </div>
+      ),
+    },
+    {
+      key: 'status',
+      header: 'Status',
+      cell: (ticket: Ticket) => (
+        <Badge className={getStatusColor(ticket.status)}>
+          {ticket.status.replace('_', ' ')}
+        </Badge>
+      ),
+    },
+    {
+      key: 'priority',
+      header: 'Priority',
+      cell: (ticket: Ticket) => (
+        <div className="flex items-center gap-2">
+          <span>{getPriorityIcon(ticket.priority)}</span>
+          <Badge className={getPriorityColor(ticket.priority)}>
+            {ticket.priority}
+          </Badge>
+        </div>
+      ),
+    },
+    {
+      key: 'category',
+      header: 'Category',
+      cell: (ticket: Ticket) => (
+        <div className="text-sm">{ticket.category}</div>
+      ),
+    },
+    {
+      key: 'created',
+      header: 'Created',
+      cell: (ticket: Ticket) => (
+        <div className="text-sm">
+          {format(ticket.createdAt, 'MMM d, yyyy')}
+          <div className="text-xs text-muted-foreground">
+            {format(ticket.createdAt, 'HH:mm')}
+          </div>
+        </div>
+      ),
+    },
+    {
+      key: 'response',
+      header: 'Response Time',
+      cell: (ticket: Ticket) => (
+        <div className="text-sm">
+          {ticket.responseTime ? (
+            <span className={ticket.responseTime > 24 ? 'text-red-600' : 'text-green-600'}>
+              {ticket.responseTime}h
+            </span>
+          ) : (
+            <span className="text-muted-foreground">-</span>
+          )}
+        </div>
+      ),
+    },
+    {
+      key: 'actions',
+      header: 'Actions',
+      cell: (ticket: Ticket) => (
+        <div className="flex items-center gap-2">
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => {
+              setSelectedTicket(ticket);
+              setViewDialogOpen(true);
+            }}
+          >
+            <Eye className="h-4 w-4" />
+          </Button>
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => {
+              setSelectedTicket(ticket);
+              setEditDialogOpen(true);
+            }}
+          >
+            <Edit className="h-4 w-4" />
+          </Button>
+        </div>
+      ),
+    },
+  ];
+
+  return (
+    <div className="space-y-6">
+      <div className="container space-y-6">
+        {/* Header */}
+        <div className="flex items-center justify-between">
+          <div>
+            <h1 className="text-3xl font-bold tracking-tight">Ticket Management</h1>
+            <p className="text-muted-foreground">
+              Manage and resolve client support tickets
+            </p>
+          </div>
+          <Button>
+            <Plus className="h-4 w-4 mr-2" />
+            Create Ticket
+          </Button>
+        </div>
+
+        {/* Stats Cards */}
+        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+          <Card>
+            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+              <CardTitle className="text-sm font-medium">Total Tickets</CardTitle>
+              <Ticket className="h-4 w-4 text-muted-foreground" />
+            </CardHeader>
+            <CardContent>
+              <div className="text-2xl font-bold">{stats.total}</div>
+              <p className="text-xs text-muted-foreground">
+                All tickets in system
+              </p>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+              <CardTitle className="text-sm font-medium">Open Tickets</CardTitle>
+              <AlertCircle className="h-4 w-4 text-muted-foreground" />
+            </CardHeader>
+            <CardContent>
+              <div className="text-2xl font-bold">{stats.open}</div>
+              <p className="text-xs text-muted-foreground">
+                Require attention
+              </p>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+              <CardTitle className="text-sm font-medium">In Progress</CardTitle>
+              <Clock className="h-4 w-4 text-muted-foreground" />
+            </CardHeader>
+            <CardContent>
+              <div className="text-2xl font-bold">{stats.inProgress}</div>
+              <p className="text-xs text-muted-foreground">
+                Being worked on
+              </p>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+              <CardTitle className="text-sm font-medium">Resolved</CardTitle>
+              <CheckCircle className="h-4 w-4 text-muted-foreground" />
+            </CardHeader>
+            <CardContent>
+              <div className="text-2xl font-bold">{stats.resolved}</div>
+              <p className="text-xs text-muted-foreground">
+                Successfully resolved
+              </p>
+            </CardContent>
+          </Card>
+        </div>
+
+        {/* Filters and Search */}
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-sm font-medium">Filters & Search</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+              <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
+                <div className="relative w-full max-w-full md:max-w-sm">
+                  <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                  <Input
+                    placeholder="Search tickets..."
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    className="pl-8"
+                  />
+                </div>
+                
+                <Select value={statusFilter} onValueChange={setStatusFilter}>
+                  <SelectTrigger className="w-[140px]">
+                    <SelectValue placeholder="Status" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">All Status</SelectItem>
+                    <SelectItem value="open">Open</SelectItem>
+                    <SelectItem value="in_progress">In Progress</SelectItem>
+                    <SelectItem value="resolved">Resolved</SelectItem>
+                    <SelectItem value="closed">Closed</SelectItem>
+                  </SelectContent>
+                </Select>
+
+                <Select value={priorityFilter} onValueChange={setPriorityFilter}>
+                  <SelectTrigger className="w-[140px]">
+                    <SelectValue placeholder="Priority" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">All Priority</SelectItem>
+                    <SelectItem value="urgent">Urgent</SelectItem>
+                    <SelectItem value="high">High</SelectItem>
+                    <SelectItem value="medium">Medium</SelectItem>
+                    <SelectItem value="low">Low</SelectItem>
+                  </SelectContent>
+                </Select>
+
+                <Select value={categoryFilter} onValueChange={setCategoryFilter}>
+                  <SelectTrigger className="w-[140px]">
+                    <SelectValue placeholder="Category" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">All Categories</SelectItem>
+                    <SelectItem value="Authentication">Authentication</SelectItem>
+                    <SelectItem value="Performance">Performance</SelectItem>
+                    <SelectItem value="Billing">Billing</SelectItem>
+                    <SelectItem value="Integration">Integration</SelectItem>
+                    <SelectItem value="Mobile">Mobile</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+
+              <div className="flex items-center gap-2">
+                <Button variant="outline" size="sm">
+                  <Download className="h-4 w-4 mr-2" />
+                  Export
+                </Button>
+                <Button variant="outline" size="sm">
+                  <Filter className="h-4 w-4 mr-2" />
+                  Advanced
+                </Button>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+
+        {/* Tickets Table */}
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-sm font-medium">All Tickets ({filteredTickets.length})</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <DataTable
+              data={filteredTickets}
+              columns={columns}
+              className="w-full"
+            />
+          </CardContent>
+        </Card>
+      </div>
+
+      {/* View Ticket Dialog */}
+      <Dialog open={viewDialogOpen} onOpenChange={setViewDialogOpen}>
+        <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Ticket className="h-5 w-5" />
+              Ticket Details
+            </DialogTitle>
+            <DialogDescription>
+              View complete ticket information and history
+            </DialogDescription>
+          </DialogHeader>
+          
+          {selectedTicket && (
+            <div className="space-y-6">
+              {/* Ticket Header */}
+              <div className="space-y-4">
+                <div className="flex items-start justify-between">
+                  <div>
+                    <h3 className="text-lg font-semibold">{selectedTicket.title}</h3>
+                    <p className="text-sm text-muted-foreground">{selectedTicket.id}</p>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <Badge className={getStatusColor(selectedTicket.status)}>
+                      {selectedTicket.status.replace('_', ' ')}
+                    </Badge>
+                    <Badge className={getPriorityColor(selectedTicket.priority)}>
+                      {selectedTicket.priority}
+                    </Badge>
+                  </div>
+                </div>
+                
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div>
+                    <h4 className="font-medium mb-2">Client Information</h4>
+                    <div className="space-y-2 text-sm">
+                      <div className="flex items-center gap-2">
+                        <User className="h-4 w-4 text-muted-foreground" />
+                        <span>{selectedTicket.clientName}</span>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <Mail className="h-4 w-4 text-muted-foreground" />
+                        <span>{selectedTicket.clientEmail}</span>
+                      </div>
+                      {selectedTicket.clientPhone && (
+                        <div className="flex items-center gap-2">
+                          <Phone className="h-4 w-4 text-muted-foreground" />
+                          <span>{selectedTicket.clientPhone}</span>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                  
+                  <div>
+                    <h4 className="font-medium mb-2">Ticket Information</h4>
+                    <div className="space-y-2 text-sm">
+                      <div className="flex items-center gap-2">
+                        <Tag className="h-4 w-4 text-muted-foreground" />
+                        <span>Category: {selectedTicket.category}</span>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <Calendar className="h-4 w-4 text-muted-foreground" />
+                        <span>Created: {format(selectedTicket.createdAt, 'PPP')}</span>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <Clock className="h-4 w-4 text-muted-foreground" />
+                        <span>Updated: {format(selectedTicket.updatedAt, 'PPP')}</span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* Description */}
+              <div>
+                <h4 className="font-medium mb-2">Description</h4>
+                <div className="bg-muted/50 p-4 rounded-lg">
+                  <p className="text-sm whitespace-pre-wrap">{selectedTicket.description}</p>
+                </div>
+              </div>
+
+              {/* Tags */}
+              {selectedTicket.tags.length > 0 && (
+                <div>
+                  <h4 className="font-medium mb-2">Tags</h4>
+                  <div className="flex flex-wrap gap-2">
+                    {selectedTicket.tags.map((tag, index) => (
+                      <Badge key={index} variant="secondary">
+                        {tag}
+                      </Badge>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* Actions */}
+              <div className="flex items-center gap-2 pt-4 border-t">
+                <Button>
+                  <Reply className="h-4 w-4 mr-2" />
+                  Reply
+                </Button>
+                <Button variant="outline">
+                  <Edit className="h-4 w-4 mr-2" />
+                  Edit
+                </Button>
+                <Button variant="outline">
+                  <Share2 className="h-4 w-4 mr-2" />
+                  Share
+                </Button>
+              </div>
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+} 
